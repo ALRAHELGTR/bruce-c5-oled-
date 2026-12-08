@@ -68,6 +68,15 @@ PATCHES = [
         "tft.fillRect(0, 27, tftWidth, tftHeight - 27, bruceConfig.bgColor);",
         "tft.fillRect(0, STATUS_BAR_HEIGHT, tftWidth, tftHeight - STATUS_BAR_HEIGHT, bruceConfig.bgColor);",
     ),
+    (
+        # Menu items compute their icon/title position when they are created, before the
+        # real screen size is known (Bruce starts with tftWidth=TFT_HEIGHT, tftHeight=TFT_WIDTH).
+        # They only recalculate when rotation changes, and with ROTATION=0 it never does,
+        # so the icon ended up at the bottom-left. 0xFF forces a recalculation on first draw.
+        "include/MenuItemInterface.h",
+        "    uint8_t rotation = ROTATION;",
+        "    uint8_t rotation = 0xFF; // force resetCoordinates() on first draw",
+    ),
 ]
 
 ok = True
