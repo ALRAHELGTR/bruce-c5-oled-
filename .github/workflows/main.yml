@@ -1,0 +1,90 @@
+name: Build Bruce C5 OLED Joystick
+
+on:
+  workflow_dispatch:
+    inputs:
+      bruce_ref:
+        description: 'Bruce commit/branch to build (default = tested commit)'
+        required: true
+        default: '2b6ba4d490bfcf94ce2574c6154537dbd5838c3d'
+        type: string
+  push:
+    paths:
+      - 'boards/**'
+      - '.github/workflows/**'
+
+env:
+  ENV_NAME: c5-oled-joystick
+  BRUCE_REF: ${{ github.event.inputs.bruce_ref || '2b6ba4d490bfcf94ce2574c6154537dbd5838c3d' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout this repo
+        uses: actions/checkout@v4
+        with:
+          path: mine
+
+      - name: Checkout Bruce firmware
+        uses: actions/checkout@v4
+        with:
+          repository: BruceDevices/firmware
+          ref: ${{ env.BRUCE_REF }}
+          path: bruce
+          submodules: recursive
+
+      - name: Add my board to Bruce
+        run: |
+          cp -r mine/boards/c5-oled-joystick bruce/boards/
+          ls -la bruce/boards/c5-oled-joystick
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Cache PlatformIO
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: ${{ runner.os }}-pio-${{ hashFiles('bruce/platformio.ini') }}
+          restore-keys: |
+            ${{ runner.os }}-pio-
+
+      - name: Install PlatformIO
+        run: |
+          pip install requests esptool intelhex
+          pip install platformio
+
+      - name: Set version
+        working-directory: bruce
+        run: |
+          version="c5oled-${GITHUB_SHA::7}"
+          sed -i "s/-DBRUCE_VERSION=/-DBRUCE_VERSION='\"$version\"' ; /g" ./platformio.ini
+
+      - name: Compile
+        working-directory: bruce
+        run: |
+          set -o pipefail
+          platformio run -e "$ENV_NAME" | tee "../build.log"
+
+      - name: Show end of log
+        if: always()
+        run: tail -n 80 build.log || true
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bruce-${{ env.ENV_NAME }}
+          path: bruce/Bruce-*.bin
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 14
