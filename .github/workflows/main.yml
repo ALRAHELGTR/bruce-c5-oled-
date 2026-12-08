@@ -12,6 +12,7 @@ on:
     paths:
       - 'boards/**'
       - '.github/workflows/**'
+      - 'patches/**'
 
 env:
   ENV_NAME: c5-oled-joystick
@@ -38,6 +39,9 @@ jobs:
         run: |
           cp -r mine/boards/c5-oled-joystick bruce/boards/
           ls -la bruce/boards/c5-oled-joystick
+
+      - name: Patch Bruce UI for small OLED
+        run: python3 mine/patches/oled_ui.py bruce
 
       - name: Setup Python
         uses: actions/setup-python@v5
